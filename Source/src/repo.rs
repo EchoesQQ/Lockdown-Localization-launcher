@@ -2,14 +2,15 @@ use crate::{core,storage};
 use serde::{Deserialize,Serialize};
 use sha2::{Digest,Sha256};
 use std::{fs,path::{Path,PathBuf}};
-pub const REPOSITORY:&str="https://github.com/Ehynia/Lockdown-Localization-launcher";
+pub const REPOSITORY:&str="https://github.com/EchoesQQ/Lockdown-Localization-launcher";
 pub const HOST:&str="raw.githubusercontent.com";
-const BASE:&str="/Ehynia/Lockdown-Localization-launcher/main";
+const BASE:&str="/EchoesQQ/Lockdown-Localization-launcher/main";
 const MAX_FILE:u64=64*1024*1024;
 #[derive(Clone,Debug,Serialize,Deserialize,PartialEq,Eq)]
 pub struct PartSpec{pub size:u64,pub sha256:String}
 #[derive(Clone,Debug,Serialize,Deserialize,PartialEq,Eq)]
 pub struct FileSpec{pub name:String,pub size:u64,pub sha256:String,
+ #[serde(default,skip_serializing_if="Option::is_none")]pub original_sha256:Option<String>,
  #[serde(default,skip_serializing_if="Option::is_none")]pub compression:Option<String>,
  #[serde(default,skip_serializing_if="Option::is_none")]pub packed_size:Option<u64>,
  #[serde(default,skip_serializing_if="Option::is_none")]pub packed_sha256:Option<String>,
@@ -50,30 +51,32 @@ impl Manifest{
  pub fn parse(b:&[u8])->Result<Self,String>{
   if b.len()>256_000{return Err("Manifest too large".into())}
   let mut m:Self=serde_json::from_slice(b).map_err(|e|e.to_string())?;
-  if m.schema!=1||!matches!(m.game.as_str(),"bpsr"|"pso2ngs")||m.packages.len()>32{return Err("Unsupported manifest".into())}
-  let ps=m.game=="pso2ngs";
-  let names:&[&str]=if ps{&["translations.json","archives_all.txt"]}else{&core::PATCH_NAMES};
+  if m.schema!=1||!matches!(m.game.as_str(),"bpsr"|"bpsrsea"|"pso2ngs")||m.packages.len()>32{return Err("Unsupported manifest".into())}
+  let ps=m.game=="pso2ngs";let sea=m.game=="bpsrsea";
+  let names:&[&str]=if ps{&["translations.json","archives_all.txt"]}else if sea{&core::SEA_PATCH_NAMES}else{&core::PATCH_NAMES};
   let mut languages=std::collections::BTreeSet::new();
   for p in &mut m.packages{
-   if (ps&&p.language!="ru")||!crate::lang::patch_indices().any(|i|crate::lang::LANGS[i].code==p.language)||!languages.insert(p.language.clone())||!valid_version(&p.version)||p.folder.as_deref().is_some_and(|f|if ps{f!="PSO2NGS/Russian"}else{language_folder(&p.language)!=Some(f)})||p.files.len()!=names.len(){return Err("Invalid translation package".into())}
+   if (ps&&p.language!="ru")||!crate::lang::patch_indices().any(|i|crate::lang::LANGS[i].code==p.language)||!languages.insert(p.language.clone())||!valid_version(&p.version)||p.folder.as_deref().is_some_and(|f|if ps{f!="PSO2NGS/Russian"}else if sea{language_folder(&p.language).is_none_or(|n|f!=format!("SEA/{n}"))}else{language_folder(&p.language)!=Some(f)})||p.files.len()!=names.len(){return Err("Invalid translation package".into())}
    let mut ordered=Vec::new();
    for &name in names{
     let f=p.files.iter().find(|f|f.name==name).ok_or("Unexpected translation filename")?;
-    if f.size==0||f.size>MAX_FILE||!valid_hash(&f.sha256)||!f.valid_transport(){return Err("Invalid file size or SHA-256".into())}
+    if f.size==0||f.size>MAX_FILE||!valid_hash(&f.sha256)||!f.valid_transport()||(sea&&!f.original_sha256.as_deref().is_some_and(valid_hash))||(!sea&&f.original_sha256.is_some()){return Err("Invalid file size or SHA-256".into())}
     ordered.push(f.clone());
    }
    if ordered.iter().map(|f|f.size).sum::<u64>()>128*1024*1024{return Err("Translation package too large".into())}
-   p.files=ordered;if ps{p.folder=Some("PSO2NGS/Russian".into());}else if p.folder.is_none(){p.folder=language_folder(&p.language).map(str::to_owned);}
+   p.files=ordered;if ps{p.folder=Some("PSO2NGS/Russian".into());}else if sea{p.folder=language_folder(&p.language).map(|n|format!("SEA/{n}"));}else if p.folder.is_none(){p.folder=language_folder(&p.language).map(str::to_owned);}
   }Ok(m)
  }
  pub fn package(&self,language:&str)->Option<&Package>{self.packages.iter().find(|p|p.language==language)}
 }
 impl Package{
  pub fn is_pso2(&self)->bool{self.folder.as_deref()==Some("PSO2NGS/Russian")}
+ pub fn is_sea(&self)->bool{self.folder.as_deref().is_some_and(|f|f.starts_with("SEA/"))}
+ pub fn cache_root(&self)->&'static str{if self.is_pso2(){"translations/PSO2NGS"}else if self.is_sea(){"translations/SEA"}else{"translations/BPSR"}}
  pub fn hashes(&self)->Vec<String>{self.files.iter().map(|f|f.sha256.clone()).collect()}
  pub fn cache_dir(&self,root:&Path)->PathBuf{
   let key=hash(self.files.iter().map(|x|x.sha256.as_str()).collect::<String>().as_bytes());
-  root.join(if self.is_pso2(){"translations/PSO2NGS"}else{"translations/BPSR"}).join(&self.language).join(format!("{}-{}",&self.version,&key[..16]))
+  root.join(self.cache_root()).join(&self.language).join(format!("{}-{}",&self.version,&key[..16]))
  }
  pub fn verify(&self,files:&[Vec<u8>])->bool{files.len()==self.files.len()&&files.iter().zip(&self.files).all(|(b,f)|b.len() as u64==f.size&&hash(b)==f.sha256)}
  fn raw_path(&self,name:&str)->String{if let Some(folder)=&self.folder{format!("{BASE}/{folder}/{name}")}else{format!("{BASE}/translations/BPSR/{}/{}/{}",self.language,self.version,name)}}
@@ -83,6 +86,13 @@ pub fn load_manifest()->Option<Manifest>{let cached=(||{let r=storage::root()?;l
  let bytes=crate::news::net::request_limit(HOST,&format!("{BASE}/manifest.json"),None,256_000)?;
  let m=Manifest::parse(&bytes)?;
  if m.game!="bpsr"{return Err("Wrong game manifest".into())} if let Some(r)=storage::root(){storage::atomic_write(&r.join("cache/manifest.json"),&bytes).map_err(|e|e.to_string())?;}Ok(m)
+}
+pub fn sea_seed()->Manifest{Manifest::parse(include_bytes!("../assets/sea_manifest.json")).expect("verified SEA metadata")}
+pub fn load_sea_manifest()->Manifest{storage::root().and_then(|r|fs::read(r.join("cache/sea_manifest.json")).ok()).and_then(|b|Manifest::parse(&b).ok()).filter(|m|m.game=="bpsrsea").unwrap_or_else(sea_seed)}
+#[cfg(windows)]pub fn refresh_sea_manifest()->Result<Manifest,String>{
+ let bytes=crate::news::net::request_limit(HOST,&format!("{BASE}/SEA/manifest.json"),None,256_000)?;
+ let m=Manifest::parse(&bytes)?;if m.game!="bpsrsea"{return Err("Wrong SEA manifest".into())}
+ if let Some(r)=storage::root(){storage::atomic_write(&r.join("cache/sea_manifest.json"),&bytes).map_err(|e|e.to_string())?;}Ok(m)
 }
 pub fn pso2_seed()->Manifest{Manifest::parse(include_bytes!("../assets/pso2_manifest.json")).expect("verified PSO2 metadata")}
 pub fn load_pso2_manifest()->Manifest{storage::root().and_then(|r|fs::read(r.join("cache/pso2_manifest.json")).ok()).and_then(|b|Manifest::parse(&b).ok()).filter(|m|m.game=="pso2ngs").unwrap_or_else(pso2_seed)}
@@ -101,7 +111,7 @@ fn matching_file(path:&Path,f:&FileSpec)->Option<Vec<u8>>{
 }
 fn reuse_file(root:&Path,p:&Package,f:&FileSpec)->Option<Vec<u8>>{
  // Reuse a verified file from the legacy cache or any previous package.
- let parent=root.join(if p.is_pso2(){"translations/PSO2NGS"}else{"translations/BPSR"}).join(&p.language);
+ let parent=root.join(p.cache_root()).join(&p.language);
  if let Some(b)=matching_file(&parent.join(&f.name),f){return Some(b)}
  if let Ok(entries)=fs::read_dir(parent){for e in entries.flatten().take(64){if e.file_type().is_ok_and(|t|t.is_dir()&&!t.is_symlink()){if let Some(b)=matching_file(&e.path().join(&f.name),f){return Some(b)}}}}
  None
@@ -144,19 +154,22 @@ fn reuse_file(root:&Path,p:&Package,f:&FileSpec)->Option<Vec<u8>>{
  record_check(root,p)?;
  Ok(out)
 }
-#[cfg(windows)]fn record_check(root:&Path,p:&Package)->Result<(),String>{let j=serde_json::json!({"checked":crate::news::now(),"source":REPOSITORY,"language":p.language,"version":p.version,"files":p.files});storage::atomic_write(&root.join(if p.is_pso2(){"checks/pso2_translation.json"}else{"checks/remote_translation.json"}),&serde_json::to_vec_pretty(&j).unwrap()).map_err(|e|e.to_string())}
+#[cfg(windows)]fn record_check(root:&Path,p:&Package)->Result<(),String>{let j=serde_json::json!({"checked":crate::news::now(),"source":REPOSITORY,"language":p.language,"version":p.version,"files":p.files});storage::atomic_write(&root.join(if p.is_pso2(){"checks/pso2_translation.json"}else if p.is_sea(){"checks/sea_translation.json"}else{"checks/remote_translation.json"}),&serde_json::to_vec_pretty(&j).unwrap()).map_err(|e|e.to_string())}
 #[cfg(test)]
 pub fn bundled_package()->Package{
- Package{language:"ru".into(),version:"1.0.46902-r1".into(),folder:Some("Russian".into()),files:core::PATCH.iter().map(|(n,b)|FileSpec{name:(*n).into(),size:b.len() as u64,sha256:hash(b),compression:None,packed_size:None,packed_sha256:None,parts:vec![]}).collect()}
+ Package{language:"ru".into(),version:"1.0.46902-r1".into(),folder:Some("Russian".into()),files:core::PATCH.iter().map(|(n,b)|FileSpec{name:(*n).into(),size:b.len() as u64,sha256:hash(b),original_sha256:None,compression:None,packed_size:None,packed_sha256:None,parts:vec![]}).collect()}
 }
 #[cfg(test)]mod tests{use super::*;
+ #[test]fn sea_manifest_is_region_isolated(){let m=sea_seed();assert_eq!(m.game,"bpsrsea");for p in &m.packages{assert!(p.is_sea());assert_eq!(p.files.len(),1);assert_eq!(p.files[0].name,"3528803005.bytes");assert!(p.files[0].original_sha256.as_deref().is_some_and(valid_hash));assert!(p.cache_dir(Path::new("root")).starts_with("root/translations/SEA"));}
+ let mut bad=m.clone();bad.packages[0].folder=Some("Russian".into());assert!(Manifest::parse(&serde_json::to_vec(&bad).unwrap()).is_err());
+ let mut bad=m.clone();bad.packages[0].files[0].name="3281192900.bytes".into();assert!(Manifest::parse(&serde_json::to_vec(&bad).unwrap()).is_err());}
  #[test]fn validates_manifest_and_known_names(){let p=bundled_package();let m=Manifest{schema:1,game:"bpsr".into(),packages:vec![p.clone()]};let v=serde_json::to_vec(&m).unwrap();assert_eq!(Manifest::parse(&v).unwrap().package("ru"),Some(&p));let mut bad=m.clone();bad.packages[0].version="../danger".into();assert!(Manifest::parse(&serde_json::to_vec(&bad).unwrap()).is_err());bad=m.clone();bad.packages[0].files[0].name="evil.exe".into();assert!(Manifest::parse(&serde_json::to_vec(&bad).unwrap()).is_err());bad=Manifest{schema:1,game:"bpsr".into(),packages:vec![p.clone()]};bad.packages[0].folder=Some("../bad".into());assert!(Manifest::parse(&serde_json::to_vec(&bad).unwrap()).is_err());}
  #[test]fn reuses_only_matching_legacy_cache(){let p=bundled_package();let root=std::env::temp_dir().join(format!("legacy-{}",std::process::id()));let dir=root.join("translations/BPSR/ru");let _=fs::remove_dir_all(&root);fs::create_dir_all(&dir).unwrap();for (n,b) in core::PATCH{fs::write(dir.join(n),b).unwrap();}for f in &p.files{assert_eq!(hash(&reuse_file(&root,&p,f).unwrap()),f.sha256);}fs::write(dir.join(&p.files[0].name),b"bad").unwrap();assert!(reuse_file(&root,&p,&p.files[0]).is_none());fs::remove_dir_all(root).unwrap();}
  #[test]fn seed_contains_public_metadata_not_translation(){let m=seed_manifest();let r=m.package("ru").unwrap();assert_eq!(r.folder.as_deref(),Some("Russian"));assert_eq!(r.files[0].size,19334548);assert_eq!(r.files[0].parts.len(),10);}
  #[test]fn gzip_verifies_both_forms_and_rejects_bad_payload(){
   use std::io::Write;
   let data=b"translation content";let mut e=flate2::write::GzEncoder::new(Vec::new(),flate2::Compression::default());e.write_all(data).unwrap();let packed=e.finish().unwrap();
-  let f=FileSpec{name:"3281192900.bytes".into(),size:data.len() as u64,sha256:hash(data),compression:Some("gzip".into()),packed_size:Some(packed.len() as u64),packed_sha256:Some(hash(&packed)),parts:vec![]};
+  let f=FileSpec{name:"3281192900.bytes".into(),size:data.len() as u64,sha256:hash(data),original_sha256:None,compression:Some("gzip".into()),packed_size:Some(packed.len() as u64),packed_sha256:Some(hash(&packed)),parts:vec![]};
   assert!(f.valid_transport());assert_eq!(f.decode(packed.clone()).unwrap(),data);let mut bad=packed;bad[0]^=1;assert!(f.decode(bad).is_err());
  }
  #[test]fn checks_sha256(){let p=bundled_package();let mut b:Vec<_>=core::PATCH.iter().map(|(_,x)|x.to_vec()).collect();assert!(p.verify(&b));b[0][0]^=1;assert!(!p.verify(&b));}

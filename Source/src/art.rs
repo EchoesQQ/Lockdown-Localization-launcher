@@ -33,12 +33,24 @@ fn stamp_tile(image:&mut [u8],width:i32,height:i32,y0_native:i32,icon:&[u8]){
  }
 }
 const PS_ART:[&[u8];3]=[include_bytes!("../assets/pso2_0.jpg"),include_bytes!("../assets/pso2_1.jpg"),include_bytes!("../assets/pso2_2.jpg")];
+// Use still frames from the official SEA background video, without audio or a heavy video decoder.
+fn shade_bpsr_background(pixels:&mut [u8]){
+ for y in 0..HEIGHT{for x in 0..WIDTH{
+  let i=((y*WIDTH+x)*4) as usize;
+  if x<119{pixels[i..i+4].copy_from_slice(&[32,20,14,255]);continue}
+  if x==119{pixels[i..i+4].copy_from_slice(&[50,39,33,255]);continue}
+  let left=(1.0-(x-120) as f32/850.0).clamp(0.0,1.0)*0.68;
+  let bottom=((y-560) as f32/470.0).clamp(0.0,1.0).powf(1.2)*0.98;
+  let a=1.0-(1.0-left)*(1.0-bottom);let bg=[34.0,22.0,15.0];
+  for c in 0..3{pixels[i+c]=(pixels[i+c] as f32*(1.0-a)+bg[c]*a).round() as u8;}
+ }}
+}
 pub fn wallpapers_for(ps:bool)->Result<Vec<Vec<u8>>,String>{
  (if ps{&PS_ART}else{&ART}).iter().map(|bytes|{let mut decoder=jpeg_decoder::Decoder::new(Cursor::new(*bytes));let rgb=decoder.decode().map_err(|e|e.to_string())?;
   let info=decoder.info().ok_or("Missing wallpaper info")?;
   if info.width as i32!=WIDTH||info.height as i32!=HEIGHT||info.pixel_format!=jpeg_decoder::PixelFormat::RGB24{return Err("Invalid wallpaper".into())}
   let mut bgrx=Vec::with_capacity((WIDTH*HEIGHT*4) as usize);
-  for x in rgb.chunks_exact(3){bgrx.extend_from_slice(&[x[2],x[1],x[0],255]);}stamp_icon(&mut bgrx,WIDTH,HEIGHT);Ok(bgrx)
+  for x in rgb.chunks_exact(3){bgrx.extend_from_slice(&[x[2],x[1],x[0],255]);}if !ps{shade_bpsr_background(&mut bgrx);}stamp_icon(&mut bgrx,WIDTH,HEIGHT);Ok(bgrx)
  }).collect()
 }
 pub fn wallpapers()->Result<Vec<Vec<u8>>,String>{wallpapers_for(false)}

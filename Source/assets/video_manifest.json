@@ -1,0 +1,182 @@
+{
+  "schema": 1,
+  "name": "background.mp4",
+  "size": 17788555,
+  "sha256": "becdd3027d42426424d6020ffa85d9adf0621115826c38569d246dde61c3f5df",
+  "parts": [
+    {
+      "name": "background.mp4.part01",
+      "size": 524288,
+      "sha256": "76a2f10f8eec5c5dc33fdb4a401b3421f50ac87082adfb6749b9b6cb2817fedd"
+    },
+    {
+      "name": "background.mp4.part02",
+      "size": 524288,
+      "sha256": "cbc9e17cb9f8c27a2be66630cd2874590a707631143f0bf599a6c2098597ad22"
+    },
+    {
+      "name": "background.mp4.part03",
+      "size": 524288,
+      "sha256": "ad02e4f2be388854209e01c5ee26284d15d7caa4e94233cabd8a71a7b0065ec5"
+    },
+    {
+      "name": "background.mp4.part04",
+      "size": 524288,
+      "sha256": "cc38982510853b7c9279253e73c9e652ffc64a551b2a17868a4e2b9a1f30a7dd"
+    },
+    {
+      "name": "background.mp4.part05",
+      "size": 524288,
+      "sha256": "867000320475457ea8989c820a56f4c20064f051655b3198b0c0cfa37b6020d0"
+    },
+    {
+      "name": "background.mp4.part06",
+      "size": 524288,
+      "sha256": "f8a62c04fcee0906e8dcab5cf6a427cc9652d3a465915e097aed4513fbbf9a7e"
+    },
+    {
+      "name": "background.mp4.part07",
+      "size": 524288,
+      "sha256": "8f62373eeb968241b0a0e90328c1a9d297323615c325b01eb24e92a89ed6e486"
+    },
+    {
+      "name": "background.mp4.part08",
+      "size": 524288,
+      "sha256": "1d265134b4fdf13f1a076303a342423ae140d517a03b0da3da071680ef18a8ae"
+    },
+    {
+      "name": "background.mp4.part09",
+      "size": 524288,
+      "sha256": "46e9e029eaa2a2333bc2bf7f4c23af997f8b64a4ada1b37398b0c246af618c98"
+    },
+    {
+      "name": "background.mp4.part10",
+      "size": 524288,
+      "sha256": "8b61bd18dfa45134e91f0045c9496e952713c0ef761e72119f7a8b2be38686d7"
+    },
+    {
+      "name": "background.mp4.part11",
+      "size": 524288,
+      "sha256": "b32a37e874281896cda0d01c5b8bec2f6d0762efcdb1a6ae3c4e571853c69789"
+    },
+    {
+      "name": "background.mp4.part12",
+      "size": 524288,
+      "sha256": "3aed5afe6aa3a357f26e1faace2447a9be7d0e816b93070ecba71799acd01efd"
+    },
+    {
+      "name": "background.mp4.part13",
+      "size": 524288,
+      "sha256": "c4386165d08d764c5807084241afe497b346f605b5d9a9bcdc2ece1a20c23d80"
+    },
+    {
+      "name": "background.mp4.part14",
+      "size": 524288,
+      "sha256": "edc7a9e2c730e352d8e97f364c301eac5a6e449e0c9604f30caa366b9af714df"
+    },
+    {
+      "name": "background.mp4.part15",
+      "size": 524288,
+      "sha256": "4d1edbca5218fcfa7c802d748efd5e570c4b02dc66aaf0cc4ea5c670cd40a434"
+    },
+    {
+      "name": "background.mp4.part16",
+      "size": 524288,
+      "sha256": "5301ecde801689fe6d932d83228036001900a2e2df484657ba6dfe7cca21d0db"
+    },
+    {
+      "name": "background.mp4.part17",
+      "size": 524288,
+      "sha256": "1268ba59c12bb977ab123b472b9b868ae57bcb33760c3722f3d57379a98b8e0c"
+    },
+    {
+      "name": "background.mp4.part18",
+      "size": 524288,
+      "sha256": "ccfba218a836035699f7ffa1e6a9dede25314d1488cc637b65d9149f1fd3121e"
+    },
+    {
+      "name": "background.mp4.part19",
+      "size": 524288,
+      "sha256": "ed514e4ebf725f5d6025a7094087e82aeec88f60706a10e87317363492c7e686"
+    },
+    {
+      "name": "background.mp4.part20",
+      "size": 524288,
+      "sha256": "e7cf6e5d79837de1d82d1d5ee6aa3d51677d56651e9bca20e7410fa8c86ee527"
+    },
+    {
+      "name": "background.mp4.part21",
+      "size": 524288,
+      "sha256": "b6d064084af83dd9161d6ae37ec390933788f786bb52ef9e0c0581550cbc03f4"
+    },
+    {
+      "name": "background.mp4.part22",
+      "size": 524288,
+      "sha256": "e23b579da9404146178af69b657ecdd51063705b329d2d1d166135ff9610be57"
+    },
+    {
+      "name": "background.mp4.part23",
+      "size": 524288,
+      "sha256": "c53d0b534176d4c28a00cda090f8112ff1f827b8e3ee6bdf182c1daf71125cde"
+    },
+    {
+      "name": "background.mp4.part24",
+      "size": 524288,
+      "sha256": "b32da22c8443f8ef5867e298acaf9c1716ea5c8846501e47a4ade14bd45f49cb"
+    },
+    {
+      "name": "background.mp4.part25",
+      "size": 524288,
+      "sha256": "b18ccc4256e8e8870e1bf2934d3dc1e8e9cb5ade3692ddad6b060a774e772f9c"
+    },
+    {
+      "name": "background.mp4.part26",
+      "size": 524288,
+      "sha256": "f96498241e4be3a04a69bbb9c5c15b9488b9170e0be9c38b0148a590bcec82a4"
+    },
+    {
+      "name": "background.mp4.part27",
+      "size": 524288,
+      "sha256": "9bd3ec5cc8f3ed2152ef473d69a0b0b9f35f86040171e7750ef769e99aaeb923"
+    },
+    {
+      "name": "background.mp4.part28",
+      "size": 524288,
+      "sha256": "c386d5a60a3652849a8ff277bf515b3b91fc9c68da7dc9eb9bd46ae679cd94dd"
+    },
+    {
+      "name": "background.mp4.part29",
+      "size": 524288,
+      "sha256": "abe296b7e3630f4c5c7b6bd8ee1594888c3c0328b08468419e4c55024f0c74f1"
+    },
+    {
+      "name": "background.mp4.part30",
+      "size": 524288,
+      "sha256": "090f6b4c0a395dddbab2112872d6d999fa60cc29cd7890d52935d55db793800f"
+    },
+    {
+      "name": "background.mp4.part31",
+      "size": 524288,
+      "sha256": "698d080e4731925f648f08e56471c1d8d252b267126ed5e6c8414adad58375ab"
+    },
+    {
+      "name": "background.mp4.part32",
+      "size": 524288,
+      "sha256": "d95ebc1b85d797f5c87debb6bc2c329be23f7a711fee3c536c505820b99d7cb4"
+    },
+    {
+      "name": "background.mp4.part33",
+      "size": 524288,
+      "sha256": "7bd267e8ffe95864f9eaf4fbe4ea5ff2ea7bc1c6d097cbe60ffd2c9540f29486"
+    },
+    {
+      "name": "background.mp4.part34",
+      "size": 487051,
+      "sha256": "20c3b8203ebb705e127efe798f0c3ebd3711f3ebfc77d801209c077179d6f027"
+    }
+  ],
+  "width": 960,
+  "height": 540,
+  "fps": 24,
+  "audio": false
+}

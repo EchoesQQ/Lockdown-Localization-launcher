@@ -9,6 +9,7 @@ mod visual;
 #[cfg(any(windows,test))] mod launch;
 #[cfg(any(windows,test))] mod animation;
 #[cfg(windows)] mod win;
+#[cfg(windows)] mod video;
 #[cfg(windows)]fn main(){win::run();}
 #[cfg(not(windows))]fn main(){println!("BPSR RU Launcher предназначен для Windows");}
 

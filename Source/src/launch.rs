@@ -26,9 +26,9 @@ impl Tracker{
  }
 }
 /// Real game executables; never mistake an updater or launcher for the game.
-pub fn is_game_exe(name:&str)->bool{let n=name.to_ascii_lowercase();matches!(n.as_str(),"bpsr.exe"|"bpsr_steam.exe"|"bpsr_epic.exe"|"bpsr-win64-shipping.exe"|"bpsr_steam-win64-shipping.exe"|"bpsr_epic-win64-shipping.exe")}
+pub fn is_game_exe(name:&str)->bool{let n=name.to_ascii_lowercase();matches!(n.as_str(),"bpsr.exe"|"bpsr_steam.exe"|"bpsr_epic.exe"|"bpsr-win64-shipping.exe"|"bpsr_steam-win64-shipping.exe"|"bpsr_epic-win64-shipping.exe"|"starsea.exe"|"starsea_steam.exe")}
 #[cfg(test)]mod tests{use super::*;
  #[test]fn handoff_is_not_launch_confirmation(){let mut t=Tracker::new();let id=t.start(0,false);assert_eq!(t.phase,Phase::Starting);assert!(!t.handoff(id,Handoff::Accepted));assert!(!t.observe(1000,Some(false)));assert!(t.observe(2000,Some(true)));assert_eq!(t.phase,Phase::Running);assert!(!t.observe(3000,Some(false)));assert!(t.observe(4000,Some(false)));assert_eq!(t.phase,Phase::Idle);}
  #[test]fn external_wait_timeout_and_retry(){let mut t=Tracker::new();let id=t.start(0,true);t.handoff(id,Handoff::Manual);assert_eq!(t.phase,Phase::Waiting);assert!(t.observe(180000,None));assert_eq!(t.phase,Phase::Unconfirmed);let new_id=t.start(190000,false);assert!(!t.handoff(id,Handoff::Failed));assert!(t.handoff(new_id,Handoff::Failed));assert_eq!(t.phase,Phase::Failed);assert!(t.observe(200000,Some(true)));}
- #[test]fn process_names(){for x in ["BPSR.exe","BPSR_STEAM.EXE","BPSR_EPIC.exe"]{assert!(is_game_exe(x))}for x in ["BPSRLauncher.exe","steam.exe","StarLauncher.exe"]{assert!(!is_game_exe(x))}}
+ #[test]fn process_names(){for x in ["BPSR.exe","BPSR_STEAM.EXE","BPSR_EPIC.exe","StarSEA.exe","StarSEA_STEAM.exe"]{assert!(is_game_exe(x))}for x in ["BPSRLauncher.exe","steam.exe","StarLauncher.exe"]{assert!(!is_game_exe(x))}}
 }

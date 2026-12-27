@@ -59,19 +59,19 @@ fn game_running(ps:bool)->Result<bool,String>{unsafe{
 fn launch_game(owner:HWND,g:&Game)->Handoff{unsafe{
  let com=CoInitializeEx(null(),COINIT_APARTMENTTHREADED as u32)>=0;
  let result=(||{
-  if g.kind=="Steam"||g.is_pso2(){let uri=w(if g.is_pso2(){"steam://run/1056640"}else{"steam://run/3681810"});let ret=ShellExecuteW(owner,w("open").as_ptr(),uri.as_ptr(),null(),null(),SW_SHOWNORMAL);return if ret as isize>32{Handoff::Accepted}else{Handoff::Failed}}
+  if let Some(id)=g.steam_app_id(){let uri=w(&format!("steam://run/{id}"));let ret=ShellExecuteW(owner,w("open").as_ptr(),uri.as_ptr(),null(),null(),SW_SHOWNORMAL);return if ret as isize>32{Handoff::Accepted}else{Handoff::Failed}}
   if g.kind=="Epic Games"{return Handoff::Manual}
   for ancestor in g.data.ancestors().take(7){for exe in ["Blue Protocol Star Resonance.exe","StarLauncher.exe","BPSRLauncher.exe","BPSR Launcher.exe"]{let f=ancestor.join(exe);if f.is_file(){let ret=ShellExecuteW(owner,w("open").as_ptr(),w(&core::display_path(&f)).as_ptr(),null(),w(&core::display_path(ancestor)).as_ptr(),SW_SHOWNORMAL);if ret as isize>32{return Handoff::Accepted}}}}
   Handoff::Manual
  })();if com{CoUninitialize();}result
 }}
-enum Event{Progress(String),Found(Vec<Game>),Done(bool,String),LaunchResult(u64,Handoff),NewsLoaded(Feed,bool),RepoLoaded(Option<repo::Manifest>,Option<repo::Manifest>),RepoCacheDone,PatchStage(usize)}
+enum Event{Progress(String),Found(Vec<Game>),Done(bool,String),LaunchResult(u64,Handoff),NewsLoaded(Feed,bool),RepoLoaded(Option<repo::Manifest>,Option<repo::Manifest>,Option<repo::Manifest>),RepoCacheDone,PatchStage(usize)}
 const SHOW_SETTINGS_CONTROLS:u32=WM_APP+31;
 const ACTION_Y:i32=602;const ACTION_H:i32=78;const INSTALL_X:i32=740;const INSTALL_W:i32=230;const PLAY_X:i32=982;const PLAY_W:i32=244;
 const UI_LANG:usize=108; const GAME_LANG:usize=109; const GAME_NAV:usize=111; const SETTINGS:usize=112;const MINIMIZE:usize=113;const QUIT:usize=114;const PREV:usize=115;const NEXT:usize=116;
 
 use crate::lang::{self,LANGS};
-struct State{other_art:Vec<Vec<u8>>,other_scaled:Option<Vec<Vec<u8>>>,game_fade:Option<(std::time::Instant,Surface,i32)>,dock_cache:RefCell<Option<Surface>>,rain_cache:RefCell<Option<Surface>>,last_rain:u64,ps:bool,ps_confirmed:bool,pending_switch:Option<bool>,bpsr_lang:usize,ps_manifest:repo::Manifest,window:HWND,list:HWND,ui_lang:HWND,game_lang:HWND,search:HWND,browse:HWND,install:HWND,remove:HWND,play:HWND,stop:HWND,settings_open:bool,settings_progress:u8,settings_last_frame:std::time::Instant,panel_cache:RefCell<Option<Surface>>,frame_cache:RefCell<Option<Surface>>,settings_children_visible:bool,settings_width:i32,chrome_hover:[u8;5],chrome_pressed:Option<usize>,hover:HWND,slide:usize,old_slide:usize,transition:Option<std::time::Instant>,transition_from:Option<Vec<u8>>,art:Vec<Vec<u8>>,scaled_art:Option<Vec<Vec<u8>>>,font:HFONT,action_font:HFONT,small:HFONT,chrome_font:HFONT,titlefont:HFONT,hero:HFONT,brush:HBRUSH,games:Vec<Game>,rx:Receiver<Event>,tx:Sender<Event>,cancel:Arc<AtomicBool>,busy:bool,searching:bool,ui:usize,patch_lang:usize,status:usize,status_extra:String,patch_status_cached:usize,launch:Tracker,launch_clock:std::time::Instant,next_launch_poll:u64,news_data:Feed,news_cache:RefCell<Option<Surface>>,news_filter:Filter,news_busy:bool,news_fresh:bool,news_hover:Option<usize>,next_news_poll:u64,manifest:Option<repo::Manifest>,repo_busy:bool,repo_cache_busy:bool,next_repo_poll:u64}
+struct State{video:crate::video::Background,other_art:Vec<Vec<u8>>,other_scaled:Option<Vec<Vec<u8>>>,game_fade:Option<(std::time::Instant,Surface,i32)>,dock_cache:RefCell<Option<Surface>>,rain_cache:RefCell<Option<Surface>>,last_rain:u64,ps:bool,ps_confirmed:bool,pending_switch:Option<bool>,bpsr_lang:usize,ps_manifest:repo::Manifest,sea_manifest:repo::Manifest,window:HWND,list:HWND,ui_lang:HWND,game_lang:HWND,search:HWND,browse:HWND,install:HWND,remove:HWND,play:HWND,stop:HWND,settings_open:bool,settings_progress:u8,settings_last_frame:std::time::Instant,panel_cache:RefCell<Option<Surface>>,frame_cache:RefCell<Option<Surface>>,settings_children_visible:bool,settings_width:i32,chrome_hover:[u8;5],chrome_pressed:Option<usize>,hover:HWND,slide:usize,old_slide:usize,transition:Option<std::time::Instant>,transition_from:Option<Vec<u8>>,art:Vec<Vec<u8>>,scaled_art:Option<Vec<Vec<u8>>>,font:HFONT,action_font:HFONT,small:HFONT,chrome_font:HFONT,titlefont:HFONT,hero:HFONT,brush:HBRUSH,games:Vec<Game>,rx:Receiver<Event>,tx:Sender<Event>,cancel:Arc<AtomicBool>,busy:bool,searching:bool,ui:usize,patch_lang:usize,status:usize,status_extra:String,patch_status_cached:usize,launch:Tracker,launch_clock:std::time::Instant,next_launch_poll:u64,news_data:Feed,news_cache:RefCell<Option<Surface>>,news_filter:Filter,news_busy:bool,news_fresh:bool,news_hover:Option<usize>,next_news_poll:u64,manifest:Option<repo::Manifest>,repo_busy:bool,repo_cache_busy:bool,next_repo_poll:u64}
 thread_local!{static STATE:RefCell<Option<State>>=const{RefCell::new(None)};}
 struct Surface{dc:HDC,bmp:HBITMAP,previous:HGDIOBJ,bits:*mut u8,width:i32,height:i32}
 impl Surface{
@@ -244,7 +244,9 @@ impl State{
  fn chrome_hit(&self,x:i32,y:i32)->Option<usize>{(0..if self.settings_open{3}else{5}).find(|&i|{let r=self.chrome_rect(i);x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom})}
  unsafe fn chrome_action(&mut self,index:usize){match index{0=>self.toggle_settings(),1=>{ShowWindow(self.window,SW_MINIMIZE);},2=>{PostMessageW(self.window,WM_CLOSE,0,0);},3=>self.set_slide((self.slide+self.art.len()-1)%self.art.len()),4=>self.set_slide((self.slide+1)%self.art.len()),_=>{}}}
  unsafe fn gallery_tick(&mut self){
-  if IsIconic(self.window)!=0 || IsWindowVisible(self.window)==0{return}
+  let visible=IsIconic(self.window)==0&&IsWindowVisible(self.window)!=0;
+  self.video.set_active(visible&&!self.ps&&self.slide==0);
+  if !visible{return}
   let mut changed=false;
   let ms=self.now_ms();let cadence=if GetForegroundWindow()==self.window{16}else{80};
   if ms.saturating_sub(self.last_rain)>=cadence{self.last_rain=ms;changed=true;}
@@ -262,13 +264,13 @@ impl State{
   }
   if changed{self.redraw();}
  }
- fn remote_package(&self)->Option<&repo::Package>{if self.ps{self.ps_manifest.package("ru")}else{self.manifest.as_ref().and_then(|m|m.package(LANGS[self.patch_lang].code))}}
+ fn remote_package(&self)->Option<&repo::Package>{if unsafe{self.selected()}.is_some_and(Game::is_sea){return self.sea_manifest.package(LANGS[self.patch_lang].code)}if self.ps{self.ps_manifest.package("ru")}else{self.manifest.as_ref().and_then(|m|m.package(LANGS[self.patch_lang].code))}}
  fn package_available(&self)->bool{self.remote_package().is_some()}
  unsafe fn patch_status(&self)->usize{
   if !self.package_available(){return 12}
   let Some(g)=self.selected()else{return 19};
   let Some(package)=self.remote_package()else{return 12};let hashes=package.hashes();
-  if g.is_pso2(){pso2::status(g,package)}else{g.status_for_hashes(&hashes)}
+  if g.is_pso2(){pso2::status(g,package)}else if g.is_sea()&&!g.backup().exists(){let path=g.patch().join(core::SEA_PATCH_NAMES[0]);match std::fs::read(path){Ok(b) if package.files[0].original_sha256.as_deref()==Some(repo::hash(&b).as_str())=>22,Ok(b) if package.files[0].sha256==repo::hash(&b)=>21,_=>24}}else{g.status_for_hashes(&hashes)}
  }
  unsafe fn prefetch_selected(&mut self){
   if self.repo_cache_busy{return}let Some(p)=self.remote_package().cloned()else{return};let Some(root)=storage::root()else{return};
@@ -277,7 +279,7 @@ impl State{
  unsafe fn poll_repo(&mut self){
   if self.repo_busy||self.now_ms()<self.next_repo_poll{return}
   self.repo_busy=true;let tx=self.tx.clone();
-  thread::spawn(move||{let result=repo::refresh_manifest().ok();let ps=repo::refresh_pso2_manifest().ok();let _=tx.send(Event::RepoLoaded(result,ps));});
+  thread::spawn(move||{let result=repo::refresh_manifest().ok();let ps=repo::refresh_pso2_manifest().ok();let sea=repo::refresh_sea_manifest().ok();let _=tx.send(Event::RepoLoaded(result,ps,sea));});
  }
  unsafe fn start_scan(&mut self,mode:u8,root:Option<PathBuf>){
   if self.busy{return}self.busy=true;self.searching=true;self.status=18;self.status_extra.clear();self.cancel.store(false,Ordering::Relaxed);self.sync();
@@ -296,7 +298,7 @@ impl State{
   let Some(g)=self.selected().cloned()else{return};
   match game_running(self.ps){Ok(false)=>{},Ok(true)=>{self.localized_msg(27,MB_ICONWARNING);return},Err(_)=>{self.localized_msg(26,MB_ICONWARNING);return}}
   let destination=if g.is_pso2(){g.data.join("data")}else{g.patch()};
-  let extra=if g.is_pso2()&&!remove{format!("\n\n{}",self.t(59))}else{String::new()};
+  let extra=if g.is_pso2()&&!remove{format!("\n\n{}",self.t(59))}else if g.is_sea()&&!remove{format!("\n\n{}",self.t(63))}else{String::new()};
   let prompt=format!("{}\n\n{}{}",self.t(if remove{29}else{28}),core::display_path(&destination),extra);
   if msg(self.window,&prompt,MB_YESNO|MB_ICONQUESTION)!=IDYES{return}
   let font=if g.is_pso2()&&!remove{match choose_font(self.window,self.t(58)){Some(f)=>Some(f),None=>return}}else{None};
@@ -311,7 +313,7 @@ impl State{
      let files=repo::obtain(&root,&p,|_,_|{let _=tx.send(Event::PatchStage(55));})?;
      // The user may have started the game while the downloading thread was active.
      match game_running(false){Ok(false)=>{},_=>return Err("Закройте игру перед установкой.".into())}
-     let _=tx.send(Event::PatchStage(36));return core::install_package(&g,files,&p.hashes()).map_err(|e|e.to_string())
+     let _=tx.send(Event::PatchStage(36));return core::install_package_with_source(&g,files,&p.hashes(),p.files.first().and_then(|f|f.original_sha256.as_deref())).map_err(|e|e.to_string())
     }
     Err("Translation package is unavailable. Connect to the internet and retry.".into())
    })();
@@ -324,7 +326,7 @@ impl State{
   if self.busy||self.launch.phase.locked(){return}
   let Some(g)=self.selected().cloned()else{return};
   if game_running(self.ps)==Ok(true){let now=self.now_ms();self.launch.observe(now,Some(true));self.sync();return}
-  let now=self.now_ms();let request=self.launch.start(now,g.kind!="Steam"&&!g.is_pso2());
+  let now=self.now_ms();let request=self.launch.start(now,g.steam_app_id().is_none());
   self.next_launch_poll=now;self.sync();
   let tx=self.tx.clone();let owner=self.window as usize;
   thread::spawn(move||{let result=launch_game(owner as HWND,&g);let _=tx.send(Event::LaunchResult(request,result));});
@@ -334,7 +336,7 @@ impl State{
   if now<self.next_launch_poll{return}self.next_launch_poll=now+800;
   let found=game_running(self.ps).ok();if self.launch.observe(now,found){self.sync();}
  }
- unsafe fn poll(&mut self){let events:Vec<_>=self.rx.try_iter().collect();for e in events{match e{Event::RepoLoaded(m,ps)=>{self.repo_busy=false;self.next_repo_poll=self.now_ms()+if m.is_some(){1_800_000}else{300_000};if let Some(m)=m{self.manifest=Some(m);}if let Some(p)=ps{self.ps_manifest=p;}self.sync();self.prefetch_selected();},Event::RepoCacheDone=>{self.repo_cache_busy=false;self.redraw();},Event::PatchStage(key)=>{self.status=key;self.panel_cache.get_mut().take();self.redraw();},Event::NewsLoaded(feed,fresh)=>{self.news_data=feed;self.news_cache.get_mut().take();self.news_fresh=fresh;self.news_busy=false;self.next_news_poll=self.now_ms()+if fresh{1_800_000}else{300_000};self.redraw();},Event::LaunchResult(request,result)=>{if self.launch.handoff(request,result){self.sync();}},Event::Progress(p)=>{self.status_extra=p;self.panel_cache.get_mut().take();self.redraw();},Event::Found(v)=>self.finish_scan(v),Event::Done(ok,s)=>{self.busy=false;self.status=if ok{25}else{26};self.status_extra.clear();self.sync();let translated: String=if ok{self.t(25).into()}else if self.ui==0{s.clone()}else{self.t(26).into()};if !ok{storage::log_error(&s);}msg(self.window,&translated,if ok{MB_ICONINFORMATION}else{MB_ICONWARNING});}}}}
+ unsafe fn poll(&mut self){let events:Vec<_>=self.rx.try_iter().collect();for e in events{match e{Event::RepoLoaded(m,ps,sea)=>{self.repo_busy=false;self.next_repo_poll=self.now_ms()+if m.is_some(){1_800_000}else{300_000};if let Some(m)=m{self.manifest=Some(m);}if let Some(p)=ps{self.ps_manifest=p;}if let Some(p)=sea{self.sea_manifest=p;}self.sync();self.prefetch_selected();},Event::RepoCacheDone=>{self.repo_cache_busy=false;self.redraw();},Event::PatchStage(key)=>{self.status=key;self.panel_cache.get_mut().take();self.redraw();},Event::NewsLoaded(feed,fresh)=>{self.news_data=feed;self.news_cache.get_mut().take();self.news_fresh=fresh;self.news_busy=false;self.next_news_poll=self.now_ms()+if fresh{1_800_000}else{300_000};self.redraw();},Event::LaunchResult(request,result)=>{if self.launch.handoff(request,result){self.sync();}},Event::Progress(p)=>{self.status_extra=p;self.panel_cache.get_mut().take();self.redraw();},Event::Found(v)=>self.finish_scan(v),Event::Done(ok,s)=>{self.busy=false;self.status=if ok{25}else{26};self.status_extra.clear();self.sync();let translated: String=if ok{self.t(25).into()}else if self.ui==0{s.clone()}else{self.t(26).into()};if !ok{storage::log_error(&s);}msg(self.window,&translated,if ok{MB_ICONINFORMATION}else{MB_ICONWARNING});}}}}
  fn display_art(&self)->&[Vec<u8>]{self.scaled_art.as_deref().unwrap_or(&self.art)}
  fn blended_wallpaper(&self)->Vec<u8>{let a=self.fade_alpha();let art=self.display_art();let from=self.transition_from.as_deref().unwrap_or(&art[self.old_slide]);crate::animation::blend_frame(from,&art[self.slide],a)}
  fn fade_alpha(&self)->u16{self.transition.map(|t|crate::visual::easing_ms(t.elapsed().as_millis() as u64) as u16).unwrap_or(255)}
@@ -510,6 +512,10 @@ impl State{
   let art:&[u8]=if self.transition.is_some(){blended=self.blended_wallpaper();&blended}else{&self.display_art()[self.slide]};
   SetStretchBltMode(dc,if self.scaled_art.is_some(){COLORONCOLOR as i32}else{HALFTONE as i32});SetBrushOrgEx(dc,0,0,null_mut());
   StretchDIBits(dc,0,0,px(1280),px(720),0,0,aw,ah,art.as_ptr() as *const _,&info,DIB_RGB_COLORS,SRCCOPY);
+  if !self.ps&&self.slide==0&&self.transition.is_none(){if let Some(frame)=self.video.frame(){
+   let mut video_info:BITMAPINFO=zeroed();video_info.bmiHeader.biSize=size_of::<BITMAPINFOHEADER>() as u32;video_info.bmiHeader.biWidth=crate::video::FRAME_W;video_info.bmiHeader.biHeight=-crate::video::FRAME_H;video_info.bmiHeader.biPlanes=1;video_info.bmiHeader.biBitCount=32;video_info.bmiHeader.biCompression=BI_RGB;
+   SetStretchBltMode(dc,COLORONCOLOR as i32);StretchDIBits(dc,px(80),0,px(1280)-px(80),px(720),0,0,crate::video::FRAME_W,crate::video::FRAME_H,frame.as_ptr() as *const _,&video_info,DIB_RGB_COLORS,SRCCOPY);
+  }}
   self.paint_rain(dc);let accent=color(112,223,230);let gold=color(255,215,104);
   let normal=DT_LEFT|DT_SINGLELINE|DT_END_ELLIPSIS;let bounds=DT_LEFT|DT_WORDBREAK;
   // Sidebar: only the current game's cover and room for the next game.
@@ -520,7 +526,8 @@ impl State{
   // Large title, no build numbers, patch counts or developer terminology.
   text_logical(dc,self.titlefont,if self.ps{"PHANTASY STAR ONLINE 2"}else{"BLUE PROTOCOL"},138,185,670,49,WHITE,normal);
   text_logical(dc,self.hero,if self.ps{"NEW GENESIS"}else{"STAR RESONANCE"},135,225,695,78,WHITE,normal);
-  text_logical(dc,self.font,self.t(16),142,316,570,50,WHITE,bounds);
+  let tagline=if self.selected().is_some_and(Game::is_sea){format!("SEA  •  {}",self.t(16))}else{self.t(16).to_owned()};
+  text_logical(dc,self.font,&tagline,142,316,570,50,WHITE,bounds);
   text_logical(dc,self.small,"LOCKDOWN LOCALIZATION",142,27,680,24,WHITE,normal);
   if !self.settings_open{for i in 0..self.art.len(){let x=189+(i as i32)*28;rounded_logical(dc,RECT{left:x,top:520,right:x+if i==self.slide{22}else{9},bottom:528},if i==self.slide{gold}else{color(119,134,150)},9);}}
   // One simple footer; technical controls live in Settings.
@@ -654,7 +661,7 @@ pub fn run(){unsafe{
  let brush=CreateSolidBrush(color(30,43,61));
  if let Some(root)=storage::root(){let _=storage::ensure(&root);}
  let (ui,patch_lang,slide)=read_settings();save_settings(ui,patch_lang,slide);let news_data=storage::load_news();let manifest=repo::load_manifest();SendMessageW(ui_lang,CB_SETCURSEL,ui,0);
- let(tx,rx)=mpsc::channel();STATE.with(|s|*s.borrow_mut()=Some(State{other_art,other_scaled,game_fade:None,dock_cache:RefCell::new(None),rain_cache:RefCell::new(None),last_rain:0,ps:false,ps_confirmed:false,pending_switch:None,bpsr_lang:patch_lang,ps_manifest:repo::load_pso2_manifest(),window,list,ui_lang,game_lang,search,browse,install,remove,play,stop,settings_open:false,settings_progress:0,settings_last_frame:std::time::Instant::now(),panel_cache:RefCell::new(None),frame_cache:RefCell::new(None),settings_children_visible:false,settings_width:140,chrome_hover:[0;5],chrome_pressed:None,hover:null_mut(),slide,old_slide:slide,transition:None,transition_from:None,art,scaled_art,font,action_font,small,chrome_font,titlefont,hero,brush,games:vec![],rx,tx,cancel:Arc::new(AtomicBool::new(false)),busy:false,searching:false,ui,patch_lang,status:18,status_extra:String::new(),patch_status_cached:19,launch:Tracker::new(),launch_clock:std::time::Instant::now(),next_launch_poll:0,news_data,news_cache:RefCell::new(None),news_filter:Filter::All,news_busy:false,news_fresh:false,news_hover:None,next_news_poll:0,manifest,repo_busy:false,repo_cache_busy:false,next_repo_poll:0}));
+ let(tx,rx)=mpsc::channel();STATE.with(|s|*s.borrow_mut()=Some(State{video:crate::video::Background::start(),other_art,other_scaled,game_fade:None,dock_cache:RefCell::new(None),rain_cache:RefCell::new(None),last_rain:0,ps:false,ps_confirmed:false,pending_switch:None,bpsr_lang:patch_lang,ps_manifest:repo::load_pso2_manifest(),sea_manifest:repo::load_sea_manifest(),window,list,ui_lang,game_lang,search,browse,install,remove,play,stop,settings_open:false,settings_progress:0,settings_last_frame:std::time::Instant::now(),panel_cache:RefCell::new(None),frame_cache:RefCell::new(None),settings_children_visible:false,settings_width:140,chrome_hover:[0;5],chrome_pressed:None,hover:null_mut(),slide,old_slide:slide,transition:None,transition_from:None,art,scaled_art,font,action_font,small,chrome_font,titlefont,hero,brush,games:vec![],rx,tx,cancel:Arc::new(AtomicBool::new(false)),busy:false,searching:false,ui,patch_lang,status:18,status_extra:String::new(),patch_status_cached:19,launch:Tracker::new(),launch_clock:std::time::Instant::now(),next_launch_poll:0,news_data,news_cache:RefCell::new(None),news_filter:Filter::All,news_busy:false,news_fresh:false,news_hover:None,next_news_poll:0,manifest,repo_busy:false,repo_cache_busy:false,next_repo_poll:0}));
  SetTimer(window,TIMER,16,None);
  STATE.with(|s|{let mut s=s.borrow_mut();let state=s.as_mut().unwrap();state.label_languages();state.start_scan(0,None);});ShowWindow(window,SW_SHOW);UpdateWindow(window);
  let mut message:MSG=zeroed();while GetMessageW(&mut message,null_mut(),0,0)>0{if (message.message==WM_KEYDOWN||message.message==WM_SYSKEYDOWN)&&message.wParam==0x79{SendMessageW(window,WM_KEYDOWN,0x79,0);continue}if IsDialogMessageW(window,&mut message)==0{TranslateMessage(&message);DispatchMessageW(&message);}}CoUninitialize();

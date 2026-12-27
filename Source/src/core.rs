@@ -1,4 +1,5 @@
 use std::{collections::{BTreeSet, VecDeque}, env, fs, io, path::{Path, PathBuf}, sync::atomic::{AtomicBool, Ordering}};
+pub const SEA_PATCH_NAMES:[&str;1]=["3528803005.bytes"];
 pub const PATCH_NAMES:[&str;3]=["3281192900.bytes","283164427.bytes","3010727443.bytes"];
 // Small synthetic fixtures only. Production builds never contain a translation table.
 #[cfg(test)]
@@ -9,9 +10,12 @@ const BACKUP: &str = ".bpsr_ru_launcher_backup_v1";
 pub struct Game { pub data: PathBuf, pub kind: &'static str }
 impl Game {
     pub fn is_pso2(&self)->bool { self.kind=="PSO2 Steam" }
+    pub fn is_sea(&self)->bool { self.kind=="SEA Standalone" || self.kind=="SEA Steam" }
+    pub fn patch_names(&self)->&'static [&'static str]{if self.is_sea(){&SEA_PATCH_NAMES}else{&PATCH_NAMES}}
+    pub fn steam_app_id(&self)->Option<&'static str>{match self.kind{"Steam"=>Some("3681810"),"SEA Steam"=>Some("4113810"),"PSO2 Steam"=>Some("1056640"),_=>None}}
     pub fn container(&self) -> PathBuf { self.data.join("StreamingAssets").join("container") }
     pub fn patch(&self) -> PathBuf { self.container().join("Patch") }
-    pub fn backup(&self) -> PathBuf { self.data.join("StreamingAssets").join(BACKUP) }
+    pub fn backup(&self) -> PathBuf { self.data.join("StreamingAssets").join(if self.is_sea(){".starsea_lockdown_backup_v1"}else{BACKUP}) }
     pub fn label(&self) -> String {
         let version = self.data.ancestors().filter_map(|p|p.file_name()?.to_str()).find(|s|s.starts_with("release_")).unwrap_or("");
         format!("{} {} • {}", self.kind, version, display_path(&self.data))
@@ -25,11 +29,11 @@ impl Game {
         else { "Русификатор не установлен".into() }
     }
     pub fn status_for_hashes(&self, desired:&[String])->usize{
-        let Ok(current)=captured(&self.patch())else{return 24};
+        let Ok(current)=captured(&self.patch(),self.patch_names())else{return 24};
         let hashes:Vec<_>=current.iter().map(|b|b.as_ref().map(|v|crate::repo::hash(v))).collect();
-        if hashes.iter().zip(desired).all(|(a,b)|a.as_ref()==Some(b))&&desired.len()==PATCH_NAMES.len(){return 21}
+        if hashes.iter().zip(desired).all(|(a,b)|a.as_ref()==Some(b))&&desired.len()==self.patch_names().len(){return 21}
         if self.backup().exists(){
-            let known=installed_hashes(&self.backup());
+            let known=installed_hashes(&self.backup(),self.patch_names());
             if hashes.iter().zip(&known).all(|(a,b)|a.as_ref()==Some(b)){return 56}
             return 24
         }
@@ -45,7 +49,7 @@ pub fn display_path(p:&Path)->String{
 pub fn validate_data(path: &Path) -> Option<Game> {
     let name=path.file_name()?.to_str()?;
     if name.eq_ignore_ascii_case("pso2_bin") && path.join("pso2.exe").is_file() && path.join("data/win32reboot_na").is_dir() && safe_dir(path) && safe_dir(&path.join("data")) && safe_dir(&path.join("data/win32reboot_na")) { return Some(Game{data:fs::canonicalize(path).ok()?,kind:"PSO2 Steam"}) }
-    let kind=if name.eq_ignore_ascii_case(DATA[0]) {"Steam"} else if name.eq_ignore_ascii_case(DATA[1]) {"Отдельный лаунчер"} else if name.eq_ignore_ascii_case(DATA[2]) {"Epic Games"} else {return None};
+    let kind=if name.eq_ignore_ascii_case(DATA[0]) {"Steam"} else if name.eq_ignore_ascii_case(DATA[1]) {"Отдельный лаунчер"} else if name.eq_ignore_ascii_case(DATA[2]) {"Epic Games"} else if name.eq_ignore_ascii_case("StarSEA_Data") {"SEA Standalone"} else if name.eq_ignore_ascii_case("StarSEA_STEAM_Data") {"SEA Steam"} else {return None};
     let container=path.join("StreamingAssets").join("container");
     if !container.join("meta.pkg").is_file() || !container.join("m0.pkg").is_file() {return None}
     Some(Game {data:fs::canonicalize(path).ok()?,kind})
@@ -95,6 +99,7 @@ pub fn steam_roots(steam:&Path)->Vec<PathBuf>{
     for x in ["steamapps/libraryfolders.vdf","config/libraryfolders.vdf"] { if let Ok(s)=fs::read_to_string(steam.join(x)){libs.extend(vdf_libraries(&s));} }
     let mut out=vec![];
     for lib in libs {let apps=lib.join("steamapps"); if let Ok(s)=fs::read_to_string(apps.join("appmanifest_3681810.acf")){if let Some(dir)=manifest_dir(&s){out.push(apps.join("common").join(dir));}}
+        if let Ok(s)=fs::read_to_string(apps.join("appmanifest_4113810.acf")){if let Some(dir)=manifest_dir(&s){out.push(apps.join("common").join(dir));}}
         if let Ok(s)=fs::read_to_string(apps.join("appmanifest_1056640.acf")){if let Some(dir)=manifest_dir(&s){out.push(apps.join("common").join(dir));}}
         out.push(apps.join("common").join("PHANTASYSTARONLINE2_NA_STEAM"));
         out.push(apps.join("common").join("Blue Protocol Star Resonance"));
@@ -111,9 +116,9 @@ pub fn common_roots()->Vec<PathBuf>{
     }roots
 }
 fn ensure(game:&Game)->io::Result<()>{
-    if game.is_pso2()||validate_data(&game.data).is_none(){return Err(io::Error::other("Папка игры больше не существует или неполная."))}
+    if game.is_pso2()||validate_data(&game.data).is_none_or(|g|g.kind!=game.kind){return Err(io::Error::other("Папка игры больше не существует или неполная."))}
     for p in [game.container(), game.patch(),game.backup()] {if p.exists()&&!safe_dir(&p){return Err(io::Error::other("Обнаружена ссылка или перенаправление папки. Установка отменена."))}}
-    for n in PATCH_NAMES {let p=game.patch().join(n); if fs::symlink_metadata(&p).is_ok_and(|m|!m.file_type().is_file()){return Err(io::Error::other("Файл патча не является обычным файлом."))}}
+    for n in game.patch_names() {let p=game.patch().join(n); if fs::symlink_metadata(&p).is_ok_and(|m|!m.file_type().is_file()){return Err(io::Error::other("Файл патча не является обычным файлом."))}}
     Ok(())
 }
 fn read_optional(p:&Path)->io::Result<Option<Vec<u8>>>{match fs::read(p){Ok(b)=>Ok(Some(b)),Err(e) if e.kind()==io::ErrorKind::NotFound=>Ok(None),Err(e)=>Err(e)}}
@@ -126,21 +131,21 @@ fn replace(p:&Path,b:&[u8])->io::Result<()>{
     if result.is_err(){let _=fs::remove_file(&temp);}result
 }
 fn set_file(p:&Path,data:Option<&[u8]>)->io::Result<()>{match data{Some(b)=>replace(p,b),None=>match fs::remove_file(p){Err(e) if e.kind()==io::ErrorKind::NotFound=>Ok(()),r=>r}}}
-fn captured(p:&Path)->io::Result<Vec<Option<Vec<u8>>>>{PATCH_NAMES.iter().map(|n|read_optional(&p.join(n))).collect()}
-fn change(p:&Path,from:&[Option<Vec<u8>>],to:&[Option<Vec<u8>>])->io::Result<()>{
-    for (i,n) in PATCH_NAMES.iter().enumerate(){if let Err(e)=set_file(&p.join(n),to[i].as_deref()){
-        let mut errors=vec![];for (j,old) in PATCH_NAMES.iter().enumerate().take(i){if let Err(e)=set_file(&p.join(old),from[j].as_deref()){errors.push(e.to_string())}}
+fn captured(p:&Path,names:&[&str])->io::Result<Vec<Option<Vec<u8>>>>{names.iter().map(|n|read_optional(&p.join(n))).collect()}
+fn change(p:&Path,names:&[&str],from:&[Option<Vec<u8>>],to:&[Option<Vec<u8>>])->io::Result<()>{
+    for (i,n) in names.iter().enumerate(){if let Err(e)=set_file(&p.join(n),to[i].as_deref()){
+        let mut errors=vec![];for (j,old) in names.iter().enumerate().take(i){if let Err(e)=set_file(&p.join(old),from[j].as_deref()){errors.push(e.to_string())}}
         return Err(io::Error::other(format!("Не удалось записать {n}: {e}. {}",if errors.is_empty(){"Предыдущие изменения отменены.".into()}else{format!("Откат неполный: {}",errors.join("; "))})))
     }}Ok(())
 }
-fn original(backup:&Path)->io::Result<Vec<Option<Vec<u8>>>>{
+fn original(backup:&Path,names:&[&str])->io::Result<Vec<Option<Vec<u8>>>>{
     let state=fs::read_to_string(backup.join("state.txt"))?;
     let bits=state.trim();
-    if bits.len()!=3||!bits.chars().all(|x|x=='0'||x=='1'){return Err(io::Error::other("Неверная резервная копия."))}
-    PATCH_NAMES.iter().zip(bits.bytes()).map(|(n,yes)| if yes==b'1'{fs::read(backup.join(n)).map(Some)}else{Ok(None)}).collect()
+    if bits.len()!=names.len()||!bits.chars().all(|x|x=='0'||x=='1'){return Err(io::Error::other("Неверная резервная копия."))}
+    names.iter().zip(bits.bytes()).map(|(n,yes)| if yes==b'1'{fs::read(backup.join(n)).map(Some)}else{Ok(None)}).collect()
 }
-fn installed_hashes(backup:&Path)->Vec<String>{
-    fs::read_to_string(backup.join("installed.sha256")).ok().and_then(|s|{let v:Vec<String>=s.lines().map(str::to_owned).collect();(v.len()==PATCH_NAMES.len()&&v.iter().all(|h|h.len()==64&&h.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f')))).then_some(v)}).unwrap_or_else(crate::repo::bundled_hashes)
+fn installed_hashes(backup:&Path,names:&[&str])->Vec<String>{
+    fs::read_to_string(backup.join("installed.sha256")).ok().and_then(|s|{let v:Vec<String>=s.lines().map(str::to_owned).collect();(v.len()==names.len()&&v.iter().all(|h|h.len()==64&&h.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f')))).then_some(v)}).unwrap_or_else(||if names==PATCH_NAMES{crate::repo::bundled_hashes()}else{vec![String::new();names.len()]})
 }
 #[cfg(test)]
 pub fn install(game:&Game)->io::Result<String>{
@@ -152,39 +157,54 @@ pub fn install_verified(game:&Game,package:Vec<Vec<u8>>)->io::Result<String>{
     install_package(game,package,&crate::repo::bundled_hashes())
 }
 pub fn install_package(game:&Game,package:Vec<Vec<u8>>,expected:&[String])->io::Result<String>{
-    if package.len()!=PATCH_NAMES.len()||expected.len()!=PATCH_NAMES.len()||!package.iter().zip(expected).all(|(data,h)|crate::repo::hash(data)==*h){return Err(io::Error::other("Translation package failed SHA-256 verification"))}
+    install_package_with_source(game,package,expected,None)
+}
+pub fn install_package_with_source(game:&Game,package:Vec<Vec<u8>>,expected:&[String],source_hash:Option<&str>)->io::Result<String>{
+    let names=game.patch_names();
+    if package.len()!=names.len()||expected.len()!=names.len()||!package.iter().zip(expected).all(|(data,h)|crate::repo::hash(data)==*h){return Err(io::Error::other("Translation package failed SHA-256 verification"))}
     ensure(game)?;
-    let p=game.patch();let backup=game.backup();fs::create_dir_all(&p)?;
-    let before=captured(&p)?;let after:Vec<Option<Vec<u8>>>=package.into_iter().map(Some).collect();
+    let p=game.patch();let backup=game.backup();
+    let before=captured(&p,names)?;
+    // SEA uses a different original dictionary and may update independently of Global.
+    // A verified original or the original saved by us must match this package's source.
+    if game.is_sea(){
+        let source=source_hash.ok_or_else(||io::Error::other("SEA package is missing its original dictionary checksum."))?;
+        let original_file=if backup.exists(){original(&backup,names)?.into_iter().next().flatten()}else{before[0].clone()};
+        if original_file.as_ref().map(|b|crate::repo::hash(b)).as_deref()!=Some(source){
+            return Err(io::Error::other("Версия SEA отличается от поддерживаемой. Сначала восстановите оригинальный словарь и дождитесь обновления перевода."));
+        }
+    }
+    fs::create_dir_all(&p)?;
+    let after:Vec<Option<Vec<u8>>>=package.into_iter().map(Some).collect();
     if before==after{return Ok("Уже установлен этот перевод.".into())}
     if backup.exists(){
-        let old=original(&backup)?;let owned=installed_hashes(&backup);
+        let old=original(&backup,names)?;let owned=installed_hashes(&backup,names);
         for (i,f) in before.iter().enumerate(){if f.is_some()&&*f!=old[i]&&*f!=after[i]&&f.as_ref().is_some_and(|b|crate::repo::hash(b)!=owned[i]){
             return Err(io::Error::other("Файлы изменены другой программой. Сначала сохраните/проверьте их вручную."))
         }}
     }else{
         fs::create_dir(&backup)?;
-        let result=(||->io::Result<()>{let mut bits=String::new();for (n,v) in PATCH_NAMES.iter().zip(before.iter()){match v{Some(b)=>{replace(&backup.join(n),b)?;bits.push('1')},None=>bits.push('0')}} replace(&backup.join("state.txt"),bits.as_bytes())})();
+        let result=(||->io::Result<()>{let mut bits=String::new();for (n,v) in names.iter().zip(before.iter()){match v{Some(b)=>{replace(&backup.join(n),b)?;bits.push('1')},None=>bits.push('0')}} replace(&backup.join("state.txt"),bits.as_bytes())})();
         if let Err(e)=result {let _=fs::remove_dir_all(&backup);return Err(e)}
     }
-    change(&p,&before,&after)?;
-    if captured(&p)?!=after{return Err(io::Error::other("Проверка записанных файлов не прошла; резервная копия сохранена."))}
+    change(&p,names,&before,&after)?;
+    if captured(&p,names)?!=after{return Err(io::Error::other("Проверка записанных файлов не прошла; резервная копия сохранена."))}
     if let Err(e)=replace(&backup.join("installed.sha256"),expected.join("
 ").as_bytes()){
-        let _=change(&p,&after,&before);return Err(e)
+        let _=change(&p,names,&after,&before);return Err(e)
     }
     Ok("Перевод установлен. Резервная копия сохранена.".into())
 }
 pub fn uninstall(game:&Game)->io::Result<String>{
-    ensure(game)?;let p=game.patch();let backup=game.backup();
+    ensure(game)?;let names=game.patch_names();let p=game.patch();let backup=game.backup();
     if !backup.exists(){return Ok("Нет установки, выполненной этой утилитой. Чужие файлы не тронуты.".into())}
-    let before=captured(&p)?;let old=original(&backup)?;
-    let owned=installed_hashes(&backup);
-    for (i,_) in PATCH_NAMES.iter().enumerate(){if before[i]!=old[i]&&before[i].as_ref().is_some_and(|b|crate::repo::hash(b)!=owned[i]){return Err(io::Error::other("Патч был изменён после установки. Не буду перезаписывать его автоматически."))}}
-    fs::create_dir_all(&p)?;change(&p,&before,&old)?;
-    if captured(&p)?!=old{return Err(io::Error::other("Проверка отката не прошла. Бэкап сохранён."))}
+    let before=captured(&p,names)?;let old=original(&backup,names)?;
+    let owned=installed_hashes(&backup,names);
+    for (i,_) in names.iter().enumerate(){if before[i]!=old[i]&&before[i].as_ref().is_some_and(|b|crate::repo::hash(b)!=owned[i]){return Err(io::Error::other("Патч был изменён после установки. Не буду перезаписывать его автоматически."))}}
+    fs::create_dir_all(&p)?;change(&p,names,&before,&old)?;
+    if captured(&p,names)?!=old{return Err(io::Error::other("Проверка отката не прошла. Бэкап сохранён."))}
     // Delete only the three known backups and state file, not unrelated data.
-    for n in PATCH_NAMES{if backup.join(n).is_file(){fs::remove_file(backup.join(n))?}}fs::remove_file(backup.join("state.txt"))?;let _=fs::remove_file(backup.join("installed.sha256"));let _=fs::remove_dir(&backup);
+    for n in names{if backup.join(n).is_file(){fs::remove_file(backup.join(n))?}}fs::remove_file(backup.join("state.txt"))?;let _=fs::remove_file(backup.join("installed.sha256"));let _=fs::remove_dir(&backup);
     Ok("Предыдущие файлы восстановлены. Русификатор удалён.".into())
 }
 #[cfg(test)]
@@ -199,6 +219,23 @@ mod tests{
     }
     #[test]fn no_foreign_overwrite(){let(root,g)=fixture("foreign");install(&g).unwrap();fs::write(g.patch().join(PATCH[0].0),b"new foreign").unwrap();assert!(uninstall(&g).is_err());assert!(install(&g).is_err());assert_eq!(fs::read(g.patch().join(PATCH[0].0)).unwrap(),b"new foreign");fs::remove_dir_all(root).unwrap()}
     #[test]fn clean_install_uninstall(){let(root,g)=fixture("clean");install(&g).unwrap();uninstall(&g).unwrap();assert!(PATCH.iter().all(|(n,_)|!g.patch().join(n).exists()));fs::remove_dir_all(root).unwrap()}
+    #[test]fn sea_detected_but_global_patch_not_applied(){
+        let root=env::temp_dir().join(format!("bpsr-sea-test-{}",std::process::id()));let _=fs::remove_dir_all(&root);
+        for (name,kind) in [("StarSEA_Data","SEA Standalone"),("StarSEA_STEAM_Data","SEA Steam")] {
+            let d=root.join("StarLauncher/game/release_4.7/game_mini").join(name);
+            let p=d.join("StreamingAssets/container");fs::create_dir_all(&p).unwrap();fs::write(p.join("meta.pkg"),b"meta").unwrap();fs::write(p.join("m0.pkg"),b"data").unwrap();
+            let g=validate_data(&d).unwrap();assert_eq!(g.kind,kind);assert!(g.is_sea());assert_eq!(g.patch(),p.canonicalize().unwrap().join("Patch"));
+            assert!(install(&g).is_err());assert!(!g.patch().exists());assert!(!g.backup().exists());
+            fs::create_dir_all(g.patch()).unwrap();let orig=b"sea original";let patch=b"sea localized";fs::write(g.patch().join(SEA_PATCH_NAMES[0]),orig).unwrap();
+            let hash=crate::repo::hash(orig);let desired=vec![crate::repo::hash(patch)];
+            assert!(install_package_with_source(&g,vec![patch.to_vec()],&desired,Some("incorrect")).is_err());
+            assert_eq!(fs::read(g.patch().join(SEA_PATCH_NAMES[0])).unwrap(),orig);
+            install_package_with_source(&g,vec![patch.to_vec()],&desired,Some(&hash)).unwrap();
+            assert_eq!(g.status_for_hashes(&desired),21);assert_eq!(fs::read(g.patch().join(SEA_PATCH_NAMES[0])).unwrap(),patch);
+            assert!(!g.patch().join(PATCH_NAMES[0]).exists());uninstall(&g).unwrap();assert_eq!(fs::read(g.patch().join(SEA_PATCH_NAMES[0])).unwrap(),orig);
+        }
+        let games=scan(vec![root.clone()],None,&AtomicBool::new(false),|_|{});assert_eq!(games.len(),2);assert!(games.iter().all(Game::is_sea));fs::remove_dir_all(root).unwrap()
+    }
     #[test]fn invalid_detect(){assert!(validate_data(Path::new("BPSR_STEAM_Data")).is_none());}
     #[test]fn vdf(){assert_eq!(vdf_libraries(r#""path" "D:\\SteamLibrary""#),vec![PathBuf::from(r"D:\SteamLibrary")]);assert_eq!(manifest_dir(r#""installdir" "My Game""#),Some("My Game".into()));assert_eq!(manifest_dir(r#""installdir" "../escape""#),None);}
 

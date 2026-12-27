@@ -47,26 +47,26 @@ jobs:
           Copy-Item Source/target/release/lockdown_localization.exe package/Lockdown_Localization.exe
           $exe = Get-Item package/Lockdown_Localization.exe
           if ($exe.VersionInfo.ProductName -ne 'Lockdown Localization') { throw 'Incorrect Windows product metadata' }
-          if ($exe.VersionInfo.ProductVersion -ne '1.30.0') { throw 'Incorrect Windows product version' }
+          if ($exe.VersionInfo.ProductVersion -ne '1.31.0') { throw 'Incorrect Windows product version' }
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  Lockdown_Localization.exe" | Set-Content -Encoding ascii package/SHA256.txt
           @(
             "Source commit: $env:GITHUB_SHA"
             "Windows Authenticode: $((Get-AuthenticodeSignature $exe.FullName).Status)"
             'GitHub signed build provenance is separate from Windows publisher trust.'
-            'Verify: gh attestation verify Lockdown_Localization.exe -R Ehynia/Lockdown-Localization-launcher'
+            'Verify: gh attestation verify Lockdown_Localization.exe -R EchoesQQ/Lockdown-Localization-launcher'
           ) | Set-Content -Encoding utf8 package/BUILD_INFO.txt
           Copy-Item package/* dist/
-          Compress-Archive -Path package/* -DestinationPath dist/Lockdown_Localization_v1.30_Windows.zip
+          Compress-Archive -Path package/* -DestinationPath dist/Lockdown_Localization_v1.31_Windows.zip
       - name: Attest the executable and ZIP
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
           subject-path: |
             dist/Lockdown_Localization.exe
-            dist/Lockdown_Localization_v1.30_Windows.zip
+            dist/Lockdown_Localization_v1.31_Windows.zip
       - name: Upload Windows build
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Lockdown-Localization-Windows-1.30
+          name: Lockdown-Localization-Windows-1.31
           path: dist/
           if-no-files-found: error
