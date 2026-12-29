@@ -4,15 +4,15 @@
   "packages": [
     {
       "language": "ru",
-      "version": "1.0.47613-r180",
+      "version": "1.0.47613-r181",
       "files": [
         {
           "name": "3281192900.bytes",
-          "size": 19796874,
-          "sha256": "20650aeecf26a652ffcdd989914ea9c4ea473ef530477bbc44472e974560e3f4",
+          "size": 19796771,
+          "sha256": "b95bdb9e83020d5334173e3c8aec46b2ac76bd7d9a57859c923d5525248dbb74",
           "compression": "gzip",
-          "packed_size": 5005927,
-          "packed_sha256": "8c7ef97394e13c90d661c8f379a40f4d89b9c6237cea6e87002492df50221813",
+          "packed_size": 5005924,
+          "packed_sha256": "940094d5c73ee05bf2bd191e6763241f5d93dfd759a5247b02754a30d941029d",
           "parts": [
             {
               "size": 524288,
@@ -48,11 +48,11 @@
             },
             {
               "size": 524288,
-              "sha256": "aaa8f29baafa7921021dfefac90e23de04dbbf280e5372c5c4e0ba51f9dd4560"
+              "sha256": "8ad202f3ca5b97edaf4b4c5fd403c8e677c76195ffb1a3339e1b272f997c467f"
             },
             {
-              "size": 287335,
-              "sha256": "2e898c87df16149075a196bd88634b5a49e5b299b1265489c19a6e83cf5b4e84"
+              "size": 287332,
+              "sha256": "c109c386add9ba18be9e9b1d65096d4a764a10eb7dc516b1126810a8b12cc713"
             }
           ]
         },
@@ -72,15 +72,15 @@
     {
       "language": "uk",
       "folder": "Ukrainian",
-      "version": "1.0.47613-uk-neural-r180",
+      "version": "1.0.47613-uk-neural-r181",
       "files": [
         {
           "name": "3281192900.bytes",
-          "size": 19025185,
-          "sha256": "912957bd42599078a3130d0e6412a0622b09b16470a81b8e6bc47d5e9b4eff8e",
+          "size": 19025117,
+          "sha256": "67547e8af79d7e76f039ed864297352fbd46808488c1ae4f53c5e15be19b6ce7",
           "compression": "gzip",
-          "packed_size": 4976660,
-          "packed_sha256": "ec7123bea540fcbda085fb90923e2d9642b0cee9e3d296926e07693032f6aaaa",
+          "packed_size": 4976642,
+          "packed_sha256": "0ad7d68c1a9c1d535c3ea8b092946da7a2af0ad05e379c6821423c6dc6139696",
           "parts": [
             {
               "size": 524288,
@@ -116,11 +116,11 @@
             },
             {
               "size": 524288,
-              "sha256": "c392ca3e364095e72d7136c49fd57e1ea6fc01b101afaeb7ac1769a1e2b2f8fc"
+              "sha256": "c38aba0146ae3c7c93167c0fa7fead0b529c7b71e9a5610fa9c3713513acf14e"
             },
             {
-              "size": 258068,
-              "sha256": "43966f49dd4d03132c2198e6cdcd6ba2f5d1035322e5b20c325dfaf054279ec1"
+              "size": 258050,
+              "sha256": "834789b45ac449b0e5b0962f29f19c2c9c2fbb8bad7aab4b2fabab51ae16b107"
             }
           ]
         },
@@ -139,15 +139,15 @@
     {
       "language": "pl",
       "folder": "Polish",
-      "version": "1.0.47613-pl-neural-r180",
+      "version": "1.0.47613-pl-neural-r181",
       "files": [
         {
           "name": "3281192900.bytes",
-          "size": 12407966,
-          "sha256": "75a196c9735d88f76ed66a2c09907e7eac24951974f9d34adf2ba56fac361b4a",
+          "size": 12408295,
+          "sha256": "b0e5fd1ce3da27ca7d7835465027dd1f63824dfc1670fd1ef7206d8842f30791",
           "compression": "gzip",
-          "packed_size": 4284693,
-          "packed_sha256": "bea15581061b08cb792abbec92e50636a00688a32c17ca869bcedfb4f1e35cc5",
+          "packed_size": 4284829,
+          "packed_sha256": "a12bb84fa94b10e24f673c8c518813c920e3429d57128f1df201a34d7798b4c7",
           "parts": [
             {
               "size": 524288,
@@ -179,11 +179,11 @@
             },
             {
               "size": 524288,
-              "sha256": "ba2236b7608512ca5bf12c1c51dd9f1ac4f709311abcfb4cfa179515f78da1d7"
+              "sha256": "1fd20612080331c498c978a628fd66797c5968e4782c8e559c0da76b6dba81cb"
             },
             {
-              "size": 90389,
-              "sha256": "89e41400ed6af357248a93c590be5654eff5f26868d9e5345f51d5d9fda6f1c6"
+              "size": 90525,
+              "sha256": "635d26ce52bf66d3ff6fca07c315df5f8641911dc9b912c68f137ef6fec29906"
             }
           ]
         },
